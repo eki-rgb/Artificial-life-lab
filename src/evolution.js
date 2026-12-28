@@ -22,6 +22,10 @@ const TAU=Math.PI*2
 const zeros=()=>[0,0,0,0]
 const founder={speed:.5,sense:.5,shell:.5,solar:.25,green:.25,amber:.25,port:.25}
 
+export function illumination(x,y){
+  return 1+.72*Math.cos(TAU*x/W)*Math.cos(TAU*y/H)
+}
+
 export function respond(brain,sensors){
   const out=zeros()
   for(let o=0;o<4;o++){
@@ -41,7 +45,7 @@ export function distance(a,b){
   for(let i=0;i<SYNAPSES;i++)net+=(a.brain[i]-b.brain[i])**2
   return Math.sqrt(body+net*.018)
 }
-export function clusters(agents,threshold=.38){
+export function clusters(agents,threshold=.56){
   const groups=[]
   for(const a of agents){
     let best=threshold,match
@@ -63,7 +67,6 @@ export class Evolution extends World{
     this.income=zeros()
     this.sent=0
     this.replies=0
-    this.takes=0
     this.kills=0
     for(let i=0;i<n;i++)this.add(null,this.random()*W,this.random()*H)
     this.note('world','共祖之海 · '+n+' 个同基因副本，初始连接为零')
@@ -99,7 +102,7 @@ export class Evolution extends World{
       age:parent?0:Math.floor(this.random()*950),life:1850+Math.floor(this.random()*900),
       e:parent?(parent.e-10)/2:60+this.random()*54,gen:parent?parent.gen+1:1,
       family:parent?.family??id,parent:parent?.id??0,kids:0,cool:parent?280:Math.floor(this.random()*330),
-      bite:0,hurt:0,help:0,to:0,when:0,sent:0,received:0}
+      bite:0,hurt:0,help:0,to:0,when:0,sent:0,received:0,peer:0}
     this.agents.push(a)
     this.pedigree.push({id,parent:a.parent,gen:a.gen,t:this.t,g,edits})
     if(this.pedigree.length>ARCHIVE)this.pedigree.shift()
@@ -132,18 +135,18 @@ export class Evolution extends World{
     const m=a.motor[2]
     if(Math.abs(m)<=.18||a.bite||!a.g.port)return
     const outward=m>0
-    const power=(Math.abs(m)-.18)*a.g.port*62
+    const power=(Math.abs(m)-.18)*a.g.port*87
     const amount=outward?Math.min(a.e,power*this.p.sharing/100):
       Math.min(b.e,power*this.p.attack/100*(1-.65*b.g.shell))
     if(!amount)return
-    a.bite=58;a.flash=14
+    a.bite=58;a.flash=14;a.peer=b.id
     if(outward){
       a.e-=amount
       const before=b.e
       this.take(b,amount,.94)
       b.received+=b.e-before
       a.sent+=amount;this.sent+=amount
-      if(b.to===a.id&&this.t-b.when<=180)this.replies++
+      if(b.to===a.id&&this.t-b.when<=180){this.replies++;b.to=0}
       a.to=b.id;a.when=this.t;a.act=5
       if(++this.totals.gifts===1)this.note('aid','首次外送 · #'+a.id+' → #'+b.id)
     }else{
@@ -201,12 +204,12 @@ export class Evolution extends World{
     s[11]=other?other.motor[3]*this.p.signal/100:0
     for(let i=0;i<4;i++)s[12+i]=a.motor[i]*this.p.memory/100
     a.motor=respond(a.brain,s)
-    const light=.92*a.g.solar**1.3*(this.p.light/80)/(1+1.48*shade)
+    const light=illumination(a.x,a.y)*.62*a.g.solar**1.02*(this.p.light/80)/(1+1.48*shade)
     this.flow.input+=light
     this.absorb(a,0,light,1)
     for(let i=1;i<=2;i++)if(targets[i]&&nearest[i]<(r+4)**2&&a.e<151&&a.g[resources[i]]>0){
       const f=targets[i]
-      this.absorb(a,i,f.e,Math.sqrt(a.g[resources[i]]))
+      this.absorb(a,i,f.e,a.g[resources[i]]**.46)
       f.e=0
       if(!a.flash){a.act=6;a.flash=9}
     }
