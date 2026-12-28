@@ -29,7 +29,7 @@
     <div class="top">
       <div>
         <div class="world-row">
-          <button class="world-name" data-page="new" aria-label="选择世界"><span id="name">原初之海</span><i data-i="down"></i></button>
+          <button class="world-name" data-page="new" aria-label="选择世界"><span id="name">共祖之海</span><i data-i="down"></i></button>
           <span id="status">运行中</span>
         </div>
         <div class="meta">SEED <b id="seed"></b><em></em>TICK <b id="time"></b></div>
@@ -63,7 +63,7 @@
         <h2><i data-i="activity"></i>生态概览<small class="live">LIVE</small><button class="closePanel icon" aria-label="收起面板"><i data-i="close"></i></button></h2>
         <div class="totals">
           <div>生命总数<strong id="pop">—</strong></div>
-          <div>存活种群<strong id="diversity">—</strong></div>
+          <div><span id="groupLabel">基因簇</span><strong id="diversity">—</strong></div>
           <div>最高世代<strong id="gen">—</strong></div>
         </div>
         <div class="spark">
@@ -72,7 +72,7 @@
         </div>
       </section>
       <section>
-        <h2><i data-i="pie"></i>种群分布<button class="text-btn" id="unfilter" hidden>全部显示</button></h2>
+        <h2><i data-i="pie"></i><span id="shapeLabel">投入偏好</span><button class="text-btn" data-page="map" id="mapBtn">分化图谱<i data-i="right"></i></button><button class="text-btn" id="unfilter" hidden>全部显示</button></h2>
         <div id="species"></div>
       </section>
       <section>

@@ -1,4 +1,5 @@
-import {W,H,kinds,wrap,clamp,delta,radius,reach} from './world.js'
+import {W,H,wrap,clamp,delta,radius,reach} from './world.js'
+import {phenotype,tint} from './evolution.js'
 import {ocean,sprite,appendages,particle} from './art.js'
 
 export class View{
@@ -75,6 +76,21 @@ export class View{
     bg.width=width;bg.height=height
     const c=bg.getContext('2d',{alpha:false})
     c.drawImage(this.bg,0,0,width,height)
+    if(w.open){
+      // The local light factor peaks at the centre and at the wrapped corners.
+      for(const spot of [{x:0,y:0},{x:W/2,y:H/2}]){
+        const [px,py]=this.pos(spot)
+        const spanX=(this.portrait?H*this.sy:W*this.sx)
+        const spanY=(this.portrait?W*this.sx:H*this.sy)
+        for(const x of [px-spanX,px,px+spanX])for(const y of [py-spanY,py,py+spanY]){
+          const r=unit*365
+          if(x<-r||y<-r||x>width+r||y>height+r)continue
+          const g=c.createRadialGradient(x,y,0,x,y,r)
+          g.addColorStop(0,'#43b6cd1c');g.addColorStop(1,'#23c1d000')
+          c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)
+        }
+      }
+    }
     for(const patch of w.patches){
       const [x,y]=this.pos(patch),r=unit*176
       if(x<-r||y<-r||x>width+r||y>height+r)continue
@@ -104,17 +120,18 @@ export class View{
       c.drawImage(this.motes[f.k],x-r,y-r,r*2,r*2)
     }
     if(this.layer==='trails'||focus)this.drawTrails()
+    if(w.open)this.drawInteractions(w,clock)
     for(const a of w.agents){
       let [x,y]=this.pos(a)
       const r=this.size(a)
       if(x< -4*r||y< -4*r||x>width+4*r||y>height+4*r)continue
-      const phase=clock*.155+a.id*12.7
+      const phase=clock*.155+a.id*12.7,kind=phenotype(a)
       const highlight=a===focus||a.id===this.hover&&this.tool==='select'
       const theta=Math.atan2(Math.sin(a.theta)*this.sy,Math.cos(a.theta)*this.sx)+(this.portrait?Math.PI/2:0)
       if(!this.follow||a!==focus){
         x+=Math.cos(theta)*unit*subtick;y+=Math.sin(theta)*unit*subtick
       }
-      if(this.filter>=0&&this.filter!==a.k&&!highlight)c.globalAlpha=.18
+      if(this.filter>=0&&this.filter!==kind&&!highlight)c.globalAlpha=.18
       if(this.layer==='energy'){
         const power=clamp(a.e/122)
         c.globalAlpha*=.28+power*.72
@@ -125,8 +142,9 @@ export class View{
       c.translate(x,y);c.rotate(theta)
       const wave=.032*Math.sin(phase*.47)
       c.scale(r*(1+wave),r*(1-wave))
-      appendages(c,a.k,phase)
-      c.drawImage(sprite(a.k,a.id%5,r*4.44*this.dpr),-2.22,-2.22,4.44,4.44)
+      if(w.open)c.scale(.85+.3*a.g.speed,1.1-.2*a.g.speed)
+      appendages(c,kind,phase)
+      c.drawImage(sprite(kind,a.id%5,r*4.44*this.dpr),-2.22,-2.22,4.44,4.44)
       c.restore()
       c.globalAlpha=1
       if(a.flash&&(a.act===7||a.act===5)||a.hurt>15){
@@ -158,6 +176,36 @@ export class View{
       c.strokeStyle=this.tool==='clear'?'#ff9170':'#6af9cb';c.lineWidth=1.5;c.stroke()
     }
   }
+  drawInteractions(w,clock){
+    const c=this.c
+    const expanded=this.layer==='exchange'
+    for(const a of w.agents){
+      const [x,y]=this.pos(a)
+      const signal=a.motor[3]
+      if(expanded&&Math.abs(signal)>.04){
+        const u=(clock%32)/32
+        c.globalAlpha=(1-u)*Math.abs(signal)*.8
+        c.strokeStyle=signal>0?'#64efca':'#b9a0ff'
+        c.lineWidth=1.7
+        c.beginPath();this.range(x,y,20+u*90);c.stroke()
+        c.globalAlpha=1
+      }
+      if(!a.peer||a.bite<(expanded?22:46))continue
+      const peer=w.agents.find(b=>b.id===a.peer)
+      if(!peer)continue
+      const [X,Y]=this.pos(peer)
+      if(Math.abs(X-x)>this.w/2||Math.abs(Y-y)>this.h/2)continue
+      const give=a.giving
+      const t=(58-a.bite)/(expanded?37:13)
+      const u=give?t:1-t
+      c.globalAlpha=1-t
+      c.strokeStyle=c.fillStyle=give?'#ffe08b':'#ff745a'
+      c.lineWidth=2
+      c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke()
+      c.beginPath();c.arc(x+(X-x)*u,y+(Y-y)*u,3.6,0,Math.PI*2);c.fill()
+      c.globalAlpha=1
+    }
+  }
   record(w){
     if(w.t%3||this.layer!=='trails'&&!this.focus)return
     const valid=new Set()
@@ -165,7 +213,7 @@ export class View{
       if(this.layer!=='trails'&&a.id!==this.focus)continue
       valid.add(a.id)
       const trail=this.trails.get(a.id)??[]
-      trail.push({x:a.x,y:a.y,k:a.k})
+      trail.push({x:a.x,y:a.y,color:tint(a)})
       if(trail.length>60)trail.shift()
       this.trails.set(a.id,trail)
     }
@@ -184,7 +232,7 @@ export class View{
         prev=[x,y]
       }
       c.lineWidth=id===this.focus?2:1.1
-      c.strokeStyle=kinds[line[0].k].color+'90';c.stroke()
+      c.strokeStyle=line[0].color+'90';c.stroke()
     }
   }
 }

@@ -67,15 +67,17 @@ const palettes=[
   ['#b6ffda','#39fba6','#06b980','#034335'],
   ['#a2faff','#33cdff','#1380ef','#072c68'],
   ['#f3caff','#be8aff','#8d4afe','#381e73'],
-  ['#ffe594','#ff8660','#ff4739','#791f24']
+  ['#ffe594','#ff8660','#ff4739','#791f24'],
+  ['#edffff','#a0e8fc','#47aece','#123c5b']
 ]
 const atlases=new Map()
 export function microbe(k,variant=0){
-  const key=4*variant+k
+  const key=5*variant+k
   if(atlases.has(key))return atlases.get(key)
   const rand=noiseSeed(77+key*113),c=surface(400)
   c.translate(200,200);c.scale(90,90)
   const [hi,mid,lo,dark]=palettes[k]
+  if(k===4)k=0
   const offset=rand()*tau,segments=[6+variant%3,4,8,10+variant%4][k]
   function edge(t){
     const lobes=Math.cos(t*segments+offset)
@@ -183,7 +185,7 @@ export function particle(k){
   return c.canvas
 }
 export function appendages(c,k,phase){
-  const count=[1,2,6,0][k]
+  const count=[1,2,6,0,0][k]
   const [hi,mid]=palettes[k]
   for(let i=0;i<count;i++){
     const spread=count===1?0:i/(count-1)-.5

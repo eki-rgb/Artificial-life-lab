@@ -102,7 +102,7 @@ export class Evolution extends World{
       age:parent?0:Math.floor(this.random()*950),life:1850+Math.floor(this.random()*900),
       e:parent?(parent.e-10)/2:60+this.random()*54,gen:parent?parent.gen+1:1,
       family:parent?.family??id,parent:parent?.id??0,kids:0,cool:parent?280:Math.floor(this.random()*330),
-      bite:0,hurt:0,help:0,to:0,when:0,sent:0,received:0,peer:0}
+      bite:0,hurt:0,help:0,to:0,when:0,giving:false,sent:0,received:0,peer:0}
     this.agents.push(a)
     this.pedigree.push({id,parent:a.parent,gen:a.gen,t:this.t,g,edits})
     if(this.pedigree.length>ARCHIVE)this.pedigree.shift()
@@ -139,7 +139,7 @@ export class Evolution extends World{
     const amount=outward?Math.min(a.e,power*this.p.sharing/100):
       Math.min(b.e,power*this.p.attack/100*(1-.65*b.g.shell))
     if(!amount)return
-    a.bite=58;a.flash=14;a.peer=b.id
+    a.bite=58;a.flash=14;a.peer=b.id;a.giving=outward
     if(outward){
       a.e-=amount
       const before=b.e
@@ -244,3 +244,14 @@ export class Evolution extends World{
 export function createWorld(seed,preset){
   return preset===OPEN?new Evolution(seed):new World(seed,preset)
 }
+
+// Display only: the allocation with the largest share gets a representative
+// silhouette. Balanced budgets get a separate neutral rendering. No ID is stored.
+export function phenotype(a){
+  if(!a.brain)return a.k
+  let best=0
+  for(let i=1;i<4;i++)if(a.g[resources[i]]>a.g[resources[best]])best=i
+  return a.g[resources[best]]<=.250001?4:best
+}
+export const appearance=['采光偏重','绿粒偏重','碎屑偏重','接触偏重','均衡投入']
+export const tint=a=>colors[phenotype(a)]??'#b5f5ff'

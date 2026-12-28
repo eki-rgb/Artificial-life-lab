@@ -1,3 +1,4 @@
+import {Evolution,traits,phenotype,appearance,tint} from './evolution.js'
 import {World,W,H,HZ,presets,kinds,settings,stats,genes,actions,LIMIT,reach,velocity} from './world.js'
 import {View} from './view.js'
 import {microbe} from './art.js'
@@ -9,29 +10,45 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)]
 const text=(s,v)=>{const el=$(s);if(el&&el.textContent!==String(v))el.textContent=v}
 const pad=(n,d=4)=>String(n).padStart(d,'0')
 const sea=$('#sea'),body=document.body,view=new View(sea)
-let world=new World(),paused=false,speed=1,last=0,acc=0,nextUpdate=0,seedKind=0,dirty=true
+let world=location.search.includes("classic")?new World():new Evolution(),paused=false,speed=1,last=0,acc=0,nextUpdate=0,seedKind=0,dirty=true
 const layers={normal:['layers','标准视图'],trails:['trails','运动轨迹'],energy:['bolt','能量视图']}
 const tools={select:'观察个体',hand:'拖动镜头',seed:'引入生命',feed:'投放养分',clear:'局部冲击'}
-const portraits=kinds.map((_,k)=>{
+const portraits=[...kinds,null].map((_,k)=>{
   const c=document.createElement('canvas')
   c.width=c.height=180
   c.getContext('2d').drawImage(microbe(k),0,0,180,180)
   return c.toDataURL()
 })
 for(const el of $$('[data-i]'))el.outerHTML=icon(el.dataset.i)
-$('#species').innerHTML=kinds.map(({name,color,diet},k)=>`
-  <button class="species" data-k="${k}" style="--tone:${color}" data-tip="高亮${name} · ${diet}">
-    <img src="${portraits[k]}" alt="">${name}<div class="track"><span></span></div><b></b><small></small>
-  </button>`).join('')
+function modeControls(){
+  const open=world.open
+  body.classList.toggle('common',!!open)
+  text('#groupLabel',open?'基因簇':'存活种群')
+  text('#shapeLabel',open?'投入偏好':'种群分布')
+  $('#mapBtn').hidden=!open
+  const labels=open?appearance.map((name,i)=>({
+    name,color:kinds[i]?.color??'#b5f5ff',
+    diet:'按照最高投入份额着色，不参与个体决策'
+  })):kinds
+  $('#species').innerHTML=labels.map(({name,color,diet},k)=>`
+    <button class="species" data-k="${k}" style="--tone:${color}" data-tip="高亮${name} · ${diet}">
+      <img src="${portraits[k]}" alt="">${name}<div class="track"><span></span></div><b></b><small></small>
+    </button>`).join('')
+  if(open)layers.exchange=['link','信号与交换']
+  else delete layers.exchange
+  $('#layerMenu').innerHTML=Object.entries(layers).map(([id,[svg,label]])=>`<button data-layer="${id}">${icon(svg)}${label}</button>`).join('')
+  text('#layerName',layers.normal[1])
+  const el=$('[data-tool=seed]')
+  el.ariaLabel=open?'引入祖先副本':'引入生命'
+  el.dataset.tip=el.ariaLabel+' (3)'
+}
 $('#tools').innerHTML=Object.entries(tools).map(([key,label],i)=>`
   ${i===2?'<div class="sep"></div>':''}
   <button class="icon ${i?'':'on'}" data-tool="${key}" aria-label="${label}" data-tip="${label} (${i+1})">${icon(key,21)}</button>`).join('')
 $('#speeds').innerHTML=[.5,1,2,5,10].map(n=>`<button data-speed="${n}" class="${n===1?'on':''}">${n}×</button>`).join('')
 $('#toolMenu').innerHTML=kinds.map(({name},k)=>`<button data-add="${k}"><img alt="" src="${portraits[k]}">${name}</button>`).join('')
-$('#layerMenu').innerHTML=Object.entries(layers).map(([id,[svg,label]])=>`<button data-layer="${id}">${icon(svg)}${label}</button>`).join('')
-
 function slider(key,prefix='q',value=world.p[key]){
-  const spec=settings[key],id=prefix+'-'+key,min=spec.min||0
+  const spec=(world.rules??settings)[key],id=prefix+'-'+key,min=spec.min||0
   return `<div class="param">
     <label for="${id}">${icon(spec.icon)}${spec.name}<output>${value}%</output></label>
     <input id="${id}" data-key="${key}" type="range" value="${value}" min="${min}" max="${spec.max}"
@@ -39,7 +56,7 @@ function slider(key,prefix='q',value=world.p[key]){
   </div>`
 }
 function quick(){
-  $('#quick').innerHTML=Object.keys(settings).slice(0,3).map(key=>slider(key)).join('')
+  $('#quick').innerHTML=Object.keys(world.rules??settings).slice(0,3).map(key=>slider(key)).join('')
 }
 document.addEventListener('input',({target:t})=>{
   if(!t.matches('input[type=range]'))return
@@ -52,7 +69,7 @@ function update(){
   const s=stats(world)
   text('#name',presets[world.preset].name)
   text('#seed',pad(world.seed));text('#time',pad(world.t,6))
-  text('#pop',s.n);text('#diversity',s.counts.filter(Boolean).length);text('#gen',s.gen)
+  text('#pop',s.n);text('#diversity',s.clusters??s.counts.filter(Boolean).length);text('#gen',s.gen)
   text('#mobileStats span','生命 '+s.n)
   text('#fit',Math.round(view.zoom*100)+'%')
   const scale=view.portrait?view.sy:view.sx,d=Math.max(5,Math.round(72/scale/5)*5)
@@ -64,14 +81,17 @@ function update(){
   else values[values.length-1]=s.n
   plot($('#spark'),[{values,color:'#56ebbd'}],true)
   text('#since',Math.floor((s.t-series[0].t)/HZ)+' 秒前')
+  const counts=s.counts??[0,0,0,0,0]
+  if(world.open)for(const a of world.agents)counts[phenotype(a)]++
   $$('.species').forEach((el,k)=>{
-    const n=s.counts[k]
+    const n=counts[k]
     el.querySelector('b').textContent=n
     el.querySelector('small').textContent=(s.n?Math.round(100*n/s.n):0)+'%'
-    el.querySelector('span').style.width=n/Math.max(...s.counts,1)*100+'%'
+    el.querySelector('span').style.width=n/Math.max(...counts,1)*100+'%'
     el.classList.toggle('on',view.filter===k)
   })
   $('#unfilter').hidden=view.filter===-1
+  $('#mapBtn').hidden=!world.open||view.filter!==-1
 }
 function refresh(){dirty=true;nextUpdate=0}
 function advance(){
@@ -121,7 +141,9 @@ for(const btn of $$('[data-speed]'))btn.onclick=()=>{
   speed=+btn.dataset.speed
   for(const el of $$('[data-speed]'))el.classList.toggle('on',el===btn)
 }
-for(const btn of $$('.species'))btn.onclick=()=>{
+$('#species').onclick=e=>{
+  const btn=e.target.closest('[data-k]')
+  if(!btn)return
   view.filter=view.filter===+btn.dataset.k?-1:+btn.dataset.k
   refresh()
 }
@@ -142,14 +164,14 @@ document.addEventListener('pointerdown',e=>{
 function selectTool(key){
   view.tool=key;view.hover=0
   for(const btn of $$('[data-tool]'))btn.classList.toggle('on',btn.dataset.tool===key)
-  const hint={seed:'点击引入'+kinds[seedKind].name,feed:'点击投放养分',clear:'点击冲击 · 范围内能量减少 75%'}[key]
+  const hint={seed:world.open?'点击引入祖先副本':'点击引入'+kinds[seedKind].name,feed:'点击投放养分',clear:'点击冲击 · 范围内能量减少 75%'}[key]
   $('#hint').hidden=!hint
   text('#hint',hint||'')
   sea.style.cursor=key==='hand'?'grab':key==='select'?'default':'crosshair'
   menusOff();refresh()
 }
 for(const btn of $$('[data-tool]'))btn.onclick=()=>{
-  if(btn.dataset.tool==='seed'){
+  if(btn.dataset.tool==='seed'&&!world.open){
     $('#toolMenu').hidden=!$('#toolMenu').hidden
     $('#layerMenu').hidden=true
   }else selectTool(btn.dataset.tool)
@@ -163,9 +185,12 @@ $('#layers').onclick=()=>{
   $('#toolMenu').hidden=true
   for(const el of $$('[data-layer]'))el.classList.toggle('on',el.dataset.layer===view.layer)
 }
-for(const btn of $$('[data-layer]'))btn.onclick=()=>{
+$('#layerMenu').onclick=e=>{
+  const btn=e.target.closest('[data-layer]')
+  if(!btn)return
   view.layer=btn.dataset.layer;view.trails.clear()
   text('#layerName',layers[view.layer][1])
+  if(view.layer==='exchange')toast('黄线外送 · 红线抽取 · 扩散环为信号强度')
   if(view.layer==='energy')toast('能量环 · 红色偏低，黄色中等，绿色充足')
   menusOff();refresh()
 }
@@ -246,18 +271,21 @@ function inspect(a){
 function showAgent(){
   const a=world.agents.find(v=>v.id===view.focus)
   if(!a){inspect(null);toast('所选个体已死亡');return}
-  const k=kinds[a.k]
+  const kind=phenotype(a)
+  const k=world.open?{name:appearance[kind],color:tint(a),diet:'外观取决于资源投入，不代表独立物种'}:kinds[kind]
+  const names=world.open?traits:genes
   if($('#inspector').dataset.id!==String(a.id)){
     $('#inspector').dataset.id=a.id
     $('#inspector').innerHTML=`<section>
       <h2><button class="icon" id="return" aria-label="返回概览">${icon('back')}</button>个体观察<button class="icon" id="dismiss" aria-label="关闭个体观察">${icon('close')}</button></h2>
-      <div class="profile"><img alt="" src="${portraits[a.k]}"><div><h3 style="color:${k.color}">${k.name} #${pad(a.id,3)}</h3>第 ${a.gen} 代 · 家系 #${a.family}</div></div>
+      <div class="profile"><img alt="" src="${portraits[kind]}"><div><h3 style="color:${k.color}">${k.name} #${pad(a.id,3)}</h3>第 ${a.gen} 代 · 家系 #${a.family}</div></div>
       <p>${k.diet}。外圈虚线表示感知距离。</p>
       <div class="pair"><button id="follow" class="secondary"></button><button class="secondary" data-page="family">${icon('dna',17)}追溯家系</button></div>
+      ${world.open?`<button class="secondary network" data-page="brain">${icon('activity',17)}神经响应 · ${a.brain.filter(Boolean).length} 条连接</button>`:''}
       <div id="readout"></div>
     </section>
     <section><h2>${icon('dna')}遗传性状</h2>
-      ${Object.entries(genes).map(([key,name])=>`<div class="gene">${name}${a.changed.includes(key)?' ↑↓':''}<meter min="0" max="1" value="${a.g[key]}"></meter>${a.g[key].toFixed(2)}</div>`).join('')}
+      ${Object.entries(names).map(([key,name])=>`<div class="gene">${name}${a.changed.includes(key)?' ↑↓':''}<meter min="0" max="1" value="${a.g[key]}"></meter>${a.g[key].toFixed(2)}</div>`).join('')}
       <p>${a.changed.length?'↑↓ 表示与亲代不同的性状':'游速和感知越高，基础代谢越大。护甲降低被咬损失，也会减慢游速。'}</p>
     </section>`
     $('#return').onclick=()=>inspect(null)
@@ -270,7 +298,8 @@ function showAgent(){
   }
   $('#follow').innerHTML=icon('target')+(view.follow?'停止跟随':'跟随个体')
   $('#readout').innerHTML=Object.entries({
-    '当前行为':a.hurt?'受冲击':actions[a.act],'能量':a.e.toFixed(1)+' / 180','年龄':a.age+' 步',
+    '当前行为':a.hurt?'受冲击':world.open?(['移动','采光','移动','移动','抽取','外送','吸收粒子','分裂'][a.act]):actions[a.act],
+    ...(world.open?{'信号输出':a.motor[3].toFixed(2),'抽取所得':a.income[3].toFixed(1),'已外送 / 收到':a.sent.toFixed(1)+' / '+a.received.toFixed(1)}:{}),'能量':a.e.toFixed(1)+' / 180','年龄':a.age+' 步',
     '亲代':a.parent?'#'+a.parent:'创始个体','已繁衍':a.kids,'感知半径':reach(a).toFixed(1)+' u',
     '基础游速':velocity(a).toFixed(2)+' u/步'
   }).map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join('')
@@ -304,15 +333,27 @@ function replace(value,restorePaused=false){
   view.reset()
   $('#inspector').removeAttribute('data-id')
   inspect(null);showPanel(false);selectTool('select')
-  $('[data-layer="normal"]').click()
+  modeControls()
   $('[data-speed="1"]').click()
   quick();pause(restorePaused)
   $('dialog').close()
   update()
   last=performance.now()
 }
-setupPanels({current:()=>world,focused:()=>view.focus,replace,slider,quick,refresh})
+function locate(id){
+  const a=world.agents.find(a=>a.id===id)
+  if(!a)return
+  $('dialog').close()
+  selectTool('select')
+  inspect(a)
+  view.follow=true
+  view.scale(Math.max(view.zoom,1.65))
+  showPanel(false)
+  refresh()
+}
+setupPanels({current:()=>world,focused:()=>view.focus,replace,slider,quick,refresh,locate})
+modeControls()
 quick()
-world.run(2400)
+world.run(world.open?3200:2400)
 pause(false)
 requestAnimationFrame(now=>{last=now;frame(now)})

@@ -1,7 +1,7 @@
 // Dependency-ordered local modules. Rebind imports and the worker URL for offline use.
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8')
-const modules=['icons','world','art','chart','data','view','worker','panels','main']
+const modules=['icons','world','evolution','art','chart','data','view','worker','lab','panels','main']
 const sources=modules.map(name=>['./'+name+'.js',read('src/'+name+'.js')])
 const code=`<script type="module">
 const urls=new Map()

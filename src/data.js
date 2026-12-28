@@ -34,7 +34,7 @@ export function restore(json){
       check(int(a.id,w.id)&&a.id>0&&!seen.has(a.id)&&coord(a)&&validGenome(a.g))
       if(open){
         check(vector(a.brain,SYNAPSES,3)&&vector(a.sensors,N,1.51)&&vector(a.motor,4,1)&&income(a.income))
-        check(int(a.edits,SYNAPSES)&&int(a.peer,w.id)&&int(a.to,w.id)&&int(a.when,w.t)&&number(a.sent)&&number(a.received))
+        check(typeof a.giving==="boolean"&&int(a.edits,SYNAPSES)&&int(a.peer,w.id)&&int(a.to,w.id)&&int(a.when,w.t)&&number(a.sent)&&number(a.received))
       }else check(int(a.k,3)&&!a.brain)
       seen.add(a.id)
       check(number(a.e,180)&&a.e>0&&number(a.theta,Math.PI*2)&&Number.isFinite(a.turn)&&Math.abs(a.turn)<1)
