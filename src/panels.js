@@ -175,11 +175,13 @@ function start(w,replace,reset){
     <form><label for="newSeed">世界种子</label><div class="row"><input id="newSeed" required type="number" min="0" max="4294967295" value="${w.seed}">
     <button class="secondary" type="button" aria-label="随机种子" id="shuffle">${icon('shuffle')}</button></div>
     <p>相同种子和世界在相同设置下可重复运行。新建会替换当前世界，请先保存需要的进度。</p>
+    <label class="initialPause"><input id="startPaused" type="checkbox">在第 0 步暂停，先设置实验条件</label>
     <div class="actions">${cancel}<button class="primary">创建并运行</button></div></form>`
   const choices=[...$('.presets').children]
   choices.forEach((b,i)=>b.onclick=()=>{chosen=i;choices.forEach(x=>x.classList.toggle('on',x===b))})
   $('#shuffle').onclick=()=>$('#newSeed').value=Math.floor(Math.random()*1000000)
-  $('form').onsubmit=e=>{e.preventDefault();replace(createWorld(+$('#newSeed').value,chosen))}
+  $('#startPaused').onchange=e=>$('form .primary').textContent=e.target.checked?'创建并暂停':'创建并运行'
+  $('form').onsubmit=e=>{e.preventDefault();replace(createWorld(+$('#newSeed').value,chosen),$('#startPaused').checked)}
 }
 function parameters(w,slider,quick){
   const config=w.rules??settings,info=w.open?openDefs:defs

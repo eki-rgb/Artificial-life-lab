@@ -169,6 +169,8 @@ hr{margin:3px 0;border:none;border-top:1px solid var(--edge)}
 .presets button p{margin-top:7px;font-size:12px;line-height:1.6}
 .presets button.on,.presets button:hover{border-color:#59efc194;background:var(--tint);color:var(--mint)}
 .presets span{font-weight:600}
+.initialPause{display:flex;align-items:center;gap:9px;cursor:pointer}
+.initialPause input{width:16px;height:16px;accent-color:var(--mint);margin:0}
 #newSeed{flex:1;min-width:0}
 form .row{margin-top:-8px}
 select{font-size:14px;cursor:pointer;padding:8px}

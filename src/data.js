@@ -18,7 +18,7 @@ export function restore(json){
     const {format,world:w}=JSON.parse(json)
     const open=format===EVOLUTION_FORMAT
     const names=open?body:genes
-    const traits=g=>Object.keys(names).every(k=>number(g[k],1))
+    const traits=g=>Object.keys(names).every(k=>number(g[k],open?1+1e-12:1))
     const validGenome=g=>traits(g)&&(!open||Math.abs(resources.reduce((sum,k)=>sum+g[k],0)-1)<1e-8)
     if(open)check(w.open===true&&w.preset===OPEN&&extra(w))
     else check(format===FORMAT&&!w.open&&w.preset!==OPEN)

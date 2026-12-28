@@ -7,6 +7,8 @@ from playwright.sync_api import sync_playwright, expect
 
 BASE = os.environ.get("GENESIS_URL", "http://127.0.0.1:5173/")
 SHOTS = os.environ.get("SHOTS")
+CLASSIC = bool(os.environ.get("CLASSIC"))
+URL = BASE + "?classic" if CLASSIC else BASE
 VIEWPORTS = [(320,568),(375,667),(430,915),(568,320),(667,375),(760,380),(820,1180),
              (851,390),(915,412),(940,768),(1100,720),(1280,720),(1366,768),
              (1440,851),(1512,982),(1920,1080)]
@@ -91,9 +93,9 @@ def load(tab):
     tab.on("console",lambda msg:errors.append(msg.text) if msg.type=="error" else None)
     tab.set_default_timeout(15000)
     if os.environ.get("STANDALONE"):
-        tab.route(BASE,lambda route:route.fulfill(content_type="text/html; charset=utf-8",path="dist/GENESIS.html"))
+        tab.route(URL,lambda route:route.fulfill(content_type="text/html; charset=utf-8",path="dist/GENESIS.html"))
         tab.route("**/src/*",lambda route:route.abort())
-    tab.goto(BASE)
+    tab.goto(URL)
     tab.wait_for_function("Number(document.querySelector('#time').textContent)>2410")
 
 
@@ -110,6 +112,44 @@ with sync_playwright() as p:
     expect(page.locator("#time")).to_have_text(str(at+1).zfill(6))
     print("PASS clock")
     check_layout()
+    if not CLASSIC:
+        open_page("archive")
+        untouched = download("#json")
+        close()
+        page.click("#mapBtn")
+        check_page()
+        groups = page.locator("[data-group]")
+        count = groups.count()
+        page.focus("#cutoff")
+        page.keyboard.press("Home")
+        assert groups.count()>count>1
+        page.click("#resolutionReset")
+        assert groups.count()==count
+        groups.first.click()
+        expect(page.locator("[data-group].on")).to_have_count(1)
+        page.locator("[data-focus]").first.click()
+        expect(page.locator("#fit")).to_have_text("165%")
+        open_page("brain")
+        assert page.locator(".matrix tbody tr").count()==16
+        prev = page.inner_text("#responses")
+        page.focus("#probe")
+        page.keyboard.press("Home")
+        assert "-1.50" in page.inner_text("#cueVal")
+        assert page.inner_text("#responses")!=prev
+        page.click("#noMemory")
+        page.click("#restoreCue")
+        assert page.inner_text("#responses")==prev
+        page.click('[data-probe="11"]')
+        assert page.input_value("#cue")=="11"
+        close()
+        page.click("#return")
+        page.click("#fit")
+        page.click("#layers")
+        page.click("[data-layer=exchange]")
+        open_page("archive")
+        assert untouched==download("#json")
+        close()
+        print("PASS group threshold, tracking, neural probe, exchange and unchanged world")
     page.click("#plus")
     expect(page.locator("#fit")).to_have_text("125%")
     page.click("#fit")
@@ -138,7 +178,8 @@ with sync_playwright() as p:
     check_page()
     print("PASS camera, inspection, lineage, layer and speed")
     page.click("[data-tool=seed]")
-    page.click('[data-add="1"]')
+    if CLASSIC:
+        page.click('[data-add="1"]')
     n = int(page.inner_text("#pop"))
     page.locator("#sea").click(position={"x":320,"y":300})
     expect(page.locator("#pop")).to_have_text(str(n+1))
@@ -161,7 +202,7 @@ with sync_playwright() as p:
     print("PASS edits and logs")
     open_page("analysis")
     shot("analysis")
-    page.get_by_text("平均性状",exact=True).click()
+    page.get_by_text("平均性状" if CLASSIC else "接触行为",exact=True).click()
     page.hover("#graph")
     data = download("#csv").splitlines()
     assert int(data[-1].split(",")[1])==n+1
@@ -177,8 +218,15 @@ with sync_playwright() as p:
     shot("compare")
     page.click("#diet summary")
     diet = download("#dietcsv").splitlines()
-    assert len(diet)==3 and int(diet[1].split(",")[4])>0
-    assert page.locator("#diet tbody tr").count()==5
+    assert len(diet)==3
+    if CLASSIC:
+        assert int(diet[1].split(",")[4])>0
+    else:
+        for row in diet[1:]:
+            # Turned light off earlier. Only particles and contact can contribute.
+            solar,green,amber,draw = map(float,row.split(",")[4:])
+            assert solar==0 and green+amber>0 and draw>=0
+    assert page.locator("#diet tbody tr").count()==(5 if CLASSIC else 4)
     rows = download("#paircsv").splitlines()
     assert len(rows)==123
     assert rows[1].split(",")[2:]==rows[62].split(",")[2:]
@@ -192,7 +240,18 @@ with sync_playwright() as p:
     page.fill("#newSeed","712")
     page.click("form .primary")
     expect(page.locator("#name")).to_have_text("暮光深渊")
+    open_page("new")
+    page.click('[data-preset="4"]')
+    page.check("#startPaused")
+    page.click("form .primary")
+    expect(page.locator("#status")).to_have_text("已暂停")
+    assert tick()==0 and page.inner_text("#diversity")=="1"
+    page.focus("#q-mutation")
+    page.keyboard.press("Home")
     open_page("archive")
+    initial=json.loads(download("#json"))["world"]
+    assert initial["t"]==0 and initial["p"]["mutation"]==0 and len(initial["agents"])==90
+    assert not any(any(a["brain"]) for a in initial["agents"])
     page.click("#load")
     expect(page.locator("#status")).to_have_text("已暂停")
     open_page("archive")
@@ -211,8 +270,14 @@ with sync_playwright() as p:
     page.click("#mobileStats")
     expect(page.locator("aside")).to_be_visible()
     shot("dashboard")
+    if not CLASSIC:
+        open_page("map")
+        close()
     page.click(".closePanel")
     click_cell()
+    if not CLASSIC:
+        open_page("brain")
+        close()
     page.click("#follow")
     expect(page.locator("aside")).to_be_hidden()
     page.click("#mobileStats")

@@ -286,7 +286,7 @@ function showAgent(){
     </section>
     <section><h2>${icon('dna')}遗传性状</h2>
       ${Object.entries(names).map(([key,name])=>`<div class="gene">${name}${a.changed.includes(key)?' ↑↓':''}<meter min="0" max="1" value="${a.g[key]}"></meter>${a.g[key].toFixed(2)}</div>`).join('')}
-      <p>${a.changed.length?'↑↓ 表示与亲代不同的性状':'游速和感知越高，基础代谢越大。护甲降低被咬损失，也会减慢游速。'}</p>
+      <p>${a.changed.length?'↑↓ 表示与亲代不同的性状':'游速和感知越高，基础代谢越大。护甲降低被抽取的能量，也会减慢游速。'}</p>
     </section>`
     $('#return').onclick=()=>inspect(null)
     $('#dismiss').onclick=()=>{inspect(null);showPanel(false)}
