@@ -221,6 +221,36 @@ with sync_playwright() as p:
     page.hover("#graph")
     data = download("#csv").splitlines()
     assert int(data[-1].split(",")[1])==n+1
+    if not CLASSIC:
+        open_page("library")
+        assert page.locator("#specimen option").count()==16
+        page.select_option("#specimen",label="种子 205 · #556")
+        shot("specimen")
+        open_page("sampleBrain")
+        assert "24 / 64" in page.inner_text("#content")
+        page.click(".backSample")
+        open_page("sampleGarden")
+        assert page.input_value("#gardenSeed")=="10410"
+        page.select_option("#reference","deaf")
+        page.fill("#gardenSeed","30001")
+        page.click("#plant")
+        page.wait_for_selector("#gardencsv",timeout=45000)
+        shot("sampleResult")
+        rows=download("#gardencsv").splitlines()
+        assert rows[1].split(",")[:6]==["205","8000","556","80","deaf","30001"]
+        pairs=[r.split(",")[-2:] for r in rows[41::41]]
+        print("PASS archived transplant",pairs)
+        page.click(".backSample")
+        page.click("#introduce")
+        page.locator("#sea").click(position={"x":430,"y":360})
+        expect(page.locator("#readout")).to_be_visible()
+        open_page("brain")
+        assert "24 / 64" in page.inner_text("#content")
+        close()
+        page.click("#return")
+        expect(page.locator("#pop")).to_have_text(str(n+2))
+        open_page("log")
+        assert "引入样本 205 / #556" in page.inner_text("#events")
     close()
     open_page("archive")
     page.click("#save")
@@ -304,6 +334,12 @@ with sync_playwright() as p:
         open_page(name)
         if name=="analysis":
             shot("smallanalysis")
+            if not CLASSIC:
+                open_page("library")
+                shot("smalllibrary")
+                open_page("sampleBrain")
+                page.click(".backSample")
+                open_page("sampleGarden")
         close()
     check_page()
     print("PASS mobile panel, inspection and dialogs")

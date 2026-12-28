@@ -18,7 +18,8 @@ export function plot(canvas,series,compact=false){
     if(!compact)c.fillText((min+i/3*(max-min)).toFixed(max<3?2:0),0,y+4)
   }
   c.setLineDash([])
-  for(const {values,color} of series){
+  for(const {values,color,dashed} of series){
+    c.setLineDash(dashed?[6,4]:[])
     const n=values.length
     const coords=values.map((v,i)=>[X(n===1?1:i/(n-1)),Y(v)])
     c.beginPath()

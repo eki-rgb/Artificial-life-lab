@@ -384,3 +384,14 @@ dialog:is([data-page=map],[data-page=brain]){width:min(580px,94vw)}
 #gardenSetup .row{align-items:flex-end}
 #gardenSetup .actions{flex-wrap:wrap}
 #gardenSetup span{font-size:13px;color:var(--muted);margin-right:auto}
+.samplePages p{margin-right:auto}
+.backSample{margin-right:auto;color:var(--mint)}
+#specimenBody{display:grid;gap:8px}
+#controlInfo{margin-bottom:-10px}
+@media(max-width:510px){
+ .samplePages{flex-wrap:wrap;gap:7px}
+ .samplePages p{flex-basis:100%}
+ .samplePages button{flex:1;font-size:13px;padding-inline:5px}
+ #gardenSetup .row{flex-wrap:wrap}
+ #gardenSeed{max-width:100%}
+}

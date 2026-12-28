@@ -1,5 +1,6 @@
 import {OPEN,createWorld,phenotype,appearance,tint,colors,sources,resources,traits} from './evolution.js'
-import {evolutionAnalysis,groupMap,brainLab,gardenLab} from './lab.js'
+import {evolutionAnalysis,groupMap,brainLab,gardenLab,specimenLab} from './lab.js'
+import {specimens} from './specimens.js'
 import {settings,defaults,presets,kinds,genes,stats} from './world.js'
 import {snapshot,restore,samples,csv} from './data.js'
 import {icon} from './icons.js'
@@ -8,6 +9,7 @@ import {plot} from './chart.js'
 const dialog=document.querySelector('dialog')
 const $=s=>dialog.querySelector(s)
 const titles={
+  library:['archive','实验样本'],sampleBrain:['activity','样本神经响应'],sampleGarden:['flask','样本移植实验'],
   garden:['flask','移植实验'],map:['dna','分化图谱'],brain:['activity','神经响应实验'],
   family:['dna','追溯家系'],help:['help','操作指南'],archive:['archive','世界存档'],new:['plus','新建世界'],
   reset:['reset','重置世界'],params:['sliders','环境参数'],analysis:['chart','演化分析'],
@@ -204,6 +206,7 @@ function guide(w){
     <p>90 个初始副本有相同的投入份额，神经连接全部为零。初始差异来自位置、朝向、能量和年龄。子代可重新分配采光、绿粒、碎屑与接触投入，也能改变控制器权重。</p>
     <p>形状和颜色展示最高投入项，不会指定食性。点击「分化图谱」改变基因距离阈值，点击个体后打开「神经响应」试算。图中的基因簇不能当作物种。</p>
     <p>点击「移植实验」可把个体基因移到两个新水域，与祖先或同体征零连接副本同场竞争。每个水域再交换起点，比较四次终点人数。</p>
+    <p>「演化分析」里的「实验样本」收录了 8 个独立世界的 16 个真实模拟记录。可以对样本做试算或移植，也可以点选「引入此样本」，在当前世界暂停时指定一个投放位置。</p>
     <h3>信号与接触</h3>
     <p>控制器读取局部感知和上一步输出。相遇时负流向可以抽取，正流向可以外送。「信号与交换」视图中，红线表示抽取，黄线表示外送，青色和紫色扩散环分别表示正负信号。不能仅凭转移或信号判定合作或智能。</p>
     <p>可以通过「新建世界」切换到四个经典预设。</p>`:`
@@ -343,8 +346,8 @@ function experiment(w,slider){
   }
   return ()=>redraw?.()
 }
-export function setupPanels({current,focused,replace,slider,quick,refresh,locate}){
-  let redraw
+export function setupPanels({current,focused,replace,slider,quick,refresh,locate,introduce}){
+  let redraw,sample=specimens[0]
   function open(page){
     if(page==='home'){dialog.close();return}
     const w=current(),[svg,title]=titles[page]
@@ -355,7 +358,12 @@ export function setupPanels({current,focused,replace,slider,quick,refresh,locate
     if(!dialog.open)dialog.showModal()
     if(page==='help')guide(w)
     if(page==='map')redraw=groupMap(w,locate)
-    if(page==='garden')redraw=gardenLab(w,focused(),{timeline,chart,download,runWorker})
+    if(page==='library')specimenLab(specimens,sample,a=>sample=a,introduce)
+    if(page==='sampleBrain')brainLab(sample)
+    if(page==='sampleGarden'||page==='garden'){
+      const agent=page==='sampleGarden'?sample:w.agents.find(a=>a.id===focused())
+      redraw=gardenLab(w,agent,{timeline,chart,download,runWorker})
+    }
     if(page==='brain')brainLab(w.agents.find(a=>a.id===focused()))
     if(page==='family')family(w,focused())
     if(page==='reset'||page==='new')start(w,replace,page==='reset')

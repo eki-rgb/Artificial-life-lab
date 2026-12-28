@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Evolution,distance} from '../src/evolution.js'
+import {specimens} from '../src/specimens.js'
+import {Evolution,distance,respond,N} from '../src/evolution.js'
 import {snapshot,restore} from '../src/data.js'
 import {genome,seedGarden,transplant,gardenCSV} from '../src/transplant.js'
 
@@ -45,4 +46,38 @@ test('identical genotypes cancel exactly when starting slots are swapped',()=>{
   }
   assert.equal(gardenCSV(opts,runs).split('\n').length,165)
   assert.equal(before,snapshot(source))
+})
+
+test('recorded neural responses and introduction of independent genomes are consistent',()=>{
+  assert.equal(specimens.length,16)
+  const w=new Evolution(69,0)
+  for(const a of specimens){
+    const predicted=respond(a.brain,a.sensors)
+    assert.ok(predicted.every((v,i)=>Math.abs(v-a.motor[i])<1e-12))
+    const b=w.introduce(a,41,43)
+    assert.equal(distance(a,b),0)
+    assert.notEqual(b.g,a.g)
+    assert.notEqual(b.brain,a.brain)
+    assert.deepEqual(b.motor,[0,0,0,0])
+    assert.equal(b.family,b.id)
+    assert.equal(w.lineage(b).length,1)
+    assert.equal(w.lineage(b)[0].g,b.g)
+  }
+  const copy=restore(snapshot(w))
+  assert.equal(snapshot(copy.run(150)),snapshot(w.run(150)))
+})
+
+test('ablating a channel preserves the remaining weights and all morphology',()=>{
+  const candidate=specimens.find(a=>a.source===205&&a.id===556)
+  for(const control of ['noFlow','deaf']){
+    const w=seedGarden({candidate,control,light:80},1,0)
+    const [a,b]=w.agents
+    assert.equal(distance(a,candidate),0)
+    assert.deepEqual(a.g,b.g)
+    assert.ok(distance(a,b)>0)
+    for(const [i,v] of b.brain.entries()){
+      const removed=control==='noFlow'?Math.floor(i/N)===2:i%N===11
+      assert.equal(v,removed?0:candidate.brain[i])
+    }
+  }
 })

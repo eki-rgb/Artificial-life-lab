@@ -123,6 +123,15 @@ export class Evolution extends World{
     }
     return a
   }
+  introduce(sample,x,y){
+    const a=this.add(null,x,y)
+    if(!a)return null
+    // The birth record and the new organism share this fresh trait object.
+    Object.assign(a.g,sample.g)
+    a.brain=sample.brain.slice()
+    this.note('edit','引入样本 '+sample.source+' / #'+sample.id+' → #'+a.id+' ('+Math.round(a.x)+', '+Math.round(a.y)+')')
+    return a
+  }
   absorb(a,channel,amount,efficiency){
     const before=a.e
     this.take(a,amount,efficiency)

@@ -161,10 +161,12 @@ document.addEventListener('pointerdown',e=>{
   if(!e.target.closest('.menu,#tools,#layers'))menusOff()
   $('#tip').hidden=true
 })
-function selectTool(key){
+let specimen=null
+function selectTool(key,sample=null){
+  specimen=sample
   view.tool=key;view.hover=0
   for(const btn of $$('[data-tool]'))btn.classList.toggle('on',btn.dataset.tool===key)
-  const hint={seed:world.open?'点击引入祖先副本':'点击引入'+kinds[seedKind].name,feed:'点击投放养分',clear:'点击冲击 · 范围内能量减少 75%'}[key]
+  const hint={seed:sample?'点选投放位置 · 样本 '+sample.source+' / #'+sample.id:world.open?'点击引入祖先副本':'点击引入'+kinds[seedKind].name,feed:'点击投放养分',clear:'点击冲击 · 范围内能量减少 75%'}[key]
   $('#hint').hidden=!hint
   text('#hint',hint||'')
   sea.style.cursor=key==='hand'?'grab':key==='select'?'default':'crosshair'
@@ -236,7 +238,11 @@ sea.onpointerup=e=>{
   if(moved)return
   const [x,y]=view.local(e)
   if(view.tool==='select')inspect(view.pick(world,x,y))
-  else if(view.tool!=='hand'){
+  else if(specimen){
+    const a=world.introduce(specimen,...view.coords(x,y))
+    if(!a)toast('已达 '+LIMIT+' 个体上限')
+    else{selectTool('select');inspect(a)}
+  }else if(view.tool!=='hand'){
     if(!world.intervene(view.tool,...view.coords(x,y),seedKind))toast('已达 '+LIMIT+' 个体上限')
     else if(view.tool==='clear')toast(world.log[0].text)
   }
@@ -352,7 +358,12 @@ function locate(id){
   showPanel(false)
   refresh()
 }
-setupPanels({current:()=>world,focused:()=>view.focus,replace,slider,quick,refresh,locate})
+function introduce(sample){
+  $('dialog').close()
+  pause(true);inspect(null);showPanel(false)
+  selectTool('seed',sample)
+}
+setupPanels({current:()=>world,focused:()=>view.focus,replace,slider,quick,refresh,locate,introduce})
 modeControls()
 quick()
 world.run(world.open?3200:2400)

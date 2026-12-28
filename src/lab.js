@@ -1,16 +1,19 @@
+import {specimens} from './specimens.js'
 import {genome,gardenCSV} from './transplant.js'
 import {clusters,resources,traits,colors,appearance,phenotype,tint,inputs,outputs,N,respond,sources} from './evolution.js'
 import {csv,samples} from './data.js'
 import {icon} from './icons.js'
 
 const $=s=>document.querySelector('dialog '+s)
+const origin=a=>specimens.includes(a)?`<button class="text-btn backSample" data-page="library">${icon('back',16)}样本库 · 种子 ${a.source} · T ${a.t}</button>`:''
 const signed=v=>(v>0?'+':'')+v.toFixed(2)
 const tag=(color,label)=>`<span class="label" style="--tone:${color}">${label}</span>`
 const metrics=rows=>`<div class="metrics">${rows.map(([name,value])=>`<div>${name}<b>${value}</b></div>`).join('')}</div>`
 
 export function evolutionAnalysis(w,{timeline,chart,download}){
   const rows=samples(w),s=rows.at(-1)
-  $('#content').innerHTML=`<div class="row"><p>共祖之海 · 种子 ${w.seed} · T ${w.t}</p>
+  $('#content').innerHTML=`<div class="row samplePages"><p>种子 ${w.seed} · T ${w.t}</p>
+    <button class="secondary" data-page="library">${icon('archive',16)}实验样本</button>
     <button class="secondary" data-page="map">${icon('dna',16)}分化图谱</button></div>
     ${metrics([['基因簇',s.clusters],['存活家系',s.families],['平均连接',s.links.toFixed(1)],['在世最高代',s.gen],
       ['接触抽取',s.bites],['致死抽取',s.kills],['主动外送',s.gifts],['反向外送',s.replies]])}
@@ -129,7 +132,7 @@ export function brainLab(a){
       return `<td style="background:${v<0?'#ff8269':'#59efc1'}${Math.round(Math.abs(v)*59).toString(16).padStart(2,'0')}">${v?signed(v):'·'}</td>`
     }).join('')}</tr>`).join('')
   const connected=inputs.findIndex((_,i)=>i>0&&outputs.some((_,j)=>a.brain[j*N+i]))
-  $('#content').innerHTML=`
+  $('#content').innerHTML=`${origin(a)}
     <div class="row"><h3>${tag(tint(a),appearance[phenotype(a)])} #${a.id}</h3>
       <span>${a.brain.filter(Boolean).length} / 64 非零连接</span></div>
     <p>改变一次感知输入，观察同一控制器的即时反应。只在这里试算，不更改世界和遗传信息。</p>
@@ -168,31 +171,42 @@ export function brainLab(a){
 
 // Each arm lives alongside its competitor in each of four fresh habitats.
 // A paired replay swaps the 45 starting slots assigned to each genome.
-export function gardenLab(w,id,{timeline,chart,download,runWorker}){
-  const a=w.agents.find(agent=>agent.id===id)
+export function gardenLab(w,a,{timeline,chart,download,runWorker}){
   if(!a){$('#content').textContent='该个体已死亡';return}
+  const id=a.id,archived=specimens.includes(a)
+  const source=archived?a.source:w.seed,t=archived?a.t:w.t
   const label=tag(tint(a),appearance[phenotype(a)])+' #'+id
-  $('#content').innerHTML=`
+  $('#content').innerHTML=`${origin(a)}
     <h3>A 组　${label} · ${a.brain.filter(Boolean).length} 条连接</h3>
-    <p>把这个个体的遗传信息复制到新水域，与 B 组各 45 个体共同竞争。只带入体征和连接，重置能量、年龄与短期反馈。主世界保持暂停。</p>
     <form id="gardenSetup">
+      <p>把这个个体的遗传信息复制到新水域，与 B 组各 45 个体共同竞争。只带入体征和连接，重置能量、年龄与短期反馈。主世界保持暂停。</p>
       <div class="row">
         <label>B 组基因<select id="reference">
           <option value="ancestor">初始祖先</option><option value="silent">同体征，零连接</option>
+          <option value="noFlow">流向输出清零</option><option value="deaf">不接收信号</option>
         </select></label>
-        <label>首个水域种子<input type="number" id="gardenSeed" min="0" max="4294967294" value="${(10000+w.seed*2)%4294967295}" required></label>
+        <label>首个水域种子<input type="number" id="gardenSeed" min="0" max="4294967294" value="${(10000+source*2)%4294967295}" required></label>
       </div>
       <div class="param"><label for="gardenLight">移植地光照<output>80%</output></label>
         <input type="range" min="0" max="150" value="80" id="gardenLight" style="--pct:53.33%"></div>
+      <p id="controlInfo"></p>
       <p>使用连续两个种子，各运行两次，第二次交换起始位置及其初始条件。关闭变异，其余参数采用共祖之海默认值。实验只统计各组剩余个体，包含后代。</p>
       <div class="actions"><span>4 次 × 2,000 步</span><button id="plant" class="primary">${icon('play',16)}开始移植</button></div>
     </form>
     <div id="results" role="status" hidden></div>`
   const setup=$('#gardenSetup'),result=$('#results')
   let redraw
+  const info={
+    ancestor:'祖先四项资源投入均为 25%，控制器权重为零。',
+    silent:'B 组保留相同体征，所有权重归零。仍有基础移动、采光与接触吸收粒子的能力。',
+    noFlow:'B 组只去掉流向输出的 16 条连接，不能发起能量交换，仍可被抽取或接收外送。',
+    deaf:'B 组只去掉邻体信号输入的 4 条连接。若这些权重本来就为零，两组基因相同。'
+  }
+  $('#reference').onchange=()=>$('#controlInfo').textContent=info[$('#reference').value]
+  $('#reference').onchange()
   setup.onsubmit=e=>{
     e.preventDefault()
-    const options={source:w.seed,t:w.t,id,candidate:genome(a),control:$('#reference').value,
+    const options={source,t,id,candidate:genome(a),control:$('#reference').value,
       seed:+$('#gardenSeed').value,light:+$('#gardenLight').value}
     const reference=$('#reference').selectedOptions[0].textContent
     setup.hidden=true;result.hidden=false
@@ -206,6 +220,7 @@ export function gardenLab(w,id,{timeline,chart,download,runWorker}){
       const diff=avgA.at(-1)-avgB.at(-1)
       result.innerHTML=`<h3>四次平均存活数 · 光照 ${options.light}%</h3>
         ${chart}
+        ${avgA.every((v,i)=>v===avgB[i])?'<p>两条平均曲线完全重合。</p>':''}
         <table id="endpoints"><thead><tr><th>水域种子</th><th>起点</th><th>A 组</th><th>B 组</th><th>A − B</th></tr></thead>
         <tbody>${runs.map(({seed,swap,counts})=>{
           const {a,b}=counts.at(-1)
@@ -215,12 +230,42 @@ export function gardenLab(w,id,{timeline,chart,download,runWorker}){
         <div class="actions"><button id="gardencsv" class="secondary">${icon('save',16)}导出 CSV</button><button class="primary" id="again">再次移植</button></div>`
       redraw=()=>timeline(runs[0].counts.map(r=>r.t),[
         {name:'A · #'+id,color:'#59efc1',values:avgA},
-        {name:'B · '+reference,color:'#bd98ff',values:avgB}
+        {name:'B · '+reference,color:'#bd98ff',values:avgB,dashed:true}
       ])
       redraw()
+      $('#results').closest('dialog').scrollTop=0
       $('#again').onclick=()=>{redraw=null;result.hidden=true;setup.hidden=false}
-      $('#gardencsv').onclick=()=>download(gardenCSV(options,runs),'text/csv','genesis-transplant-'+w.seed+'-'+w.t+'-'+id+'.csv')
+      $('#gardencsv').onclick=()=>download(gardenCSV(options,runs),'text/csv','genesis-transplant-'+source+'-'+t+'-'+id+'-'+options.control+'.csv')
     })
   }
   return ()=>redraw?.()
+}
+
+export function specimenLab(samples,current,select,introduce){
+  $('#content').innerHTML=`
+    <div class="row"><label for="specimen">来源与编号</label>
+      <select id="specimen">${samples.map(({source,id},i)=>`<option value="${i}">种子 ${source} · #${id}</option>`).join('')}</select>
+    </div>
+    <p>共祖之海 · 第 8,000 步。每个世界按在世个体出生编号排序，抽取位于 25% 和 75% 处的两个样本。这里保存了原始基因和当时的神经输入、输出。</p>
+    <div id="specimenBody"></div>
+    <div class="pair">
+      <button class="secondary network" data-page="sampleBrain">${icon('activity',17)}神经响应</button>
+      <button class="secondary network" data-page="sampleGarden">${icon('flask',17)}移植实验</button>
+    </div>
+    <p>记录来自 Node.js 批量实验。浏览器与原实验的浮点运算可能不同。引入后只复制基因，按新个体重置能量与短期反馈。世界将暂停，点选画布投放一份副本。</p>
+    <div class="actions"><button class="secondary" data-page="analysis">返回分析</button>
+      <button class="primary" id="introduce">${icon('seed',17)}引入此样本</button></div>`
+  const picker=$('#specimen')
+  picker.value=samples.indexOf(current)
+  picker.onchange=()=>{
+    const a=samples[+picker.value]
+    select(a)
+    $('#specimenBody').innerHTML=`
+      <div class="row"><h3>${tag(tint(a),appearance[phenotype(a)])} · 第 ${a.gen} 代</h3><span>${a.brain.filter(Boolean).length} 条连接</span></div>
+      <table><thead><tr><th>来源</th><th>投入份额</th><th>截至当时摄入</th></tr></thead>
+      <tbody>${sources.map((name,i)=>`<tr><td>${tag(colors[i],name)}</td><td>${(a.g[resources[i]]*100).toFixed(1)}%</td><td>${a.income[i].toFixed(2)}</td></tr>`).join('')}</tbody></table>
+      <p>已存活 ${a.age} 步 · 外送 ${a.sent.toFixed(2)} · 接收 ${a.received.toFixed(2)}</p>`
+    $('#introduce').onclick=()=>introduce(a)
+  }
+  picker.onchange()
 }

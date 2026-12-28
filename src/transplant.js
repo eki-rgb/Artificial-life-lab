@@ -1,4 +1,4 @@
-import {Evolution} from './evolution.js'
+import {Evolution,N} from './evolution.js'
 
 const duration=2000
 export const genome=a=>({g:{...a.g},brain:a.brain.slice()})
@@ -11,8 +11,12 @@ export function seedGarden({candidate,control,light},seed,swap){
   w.set('light',light)
   for(const a of w.agents){
     const test=a.id%2!==swap
-    if(test||control==='silent')Object.assign(a.g,candidate.g)
+    if(!test&&control==='ancestor')continue
+    Object.assign(a.g,candidate.g)
     if(test)a.brain=candidate.brain.slice()
+    else if(control==='noFlow')a.brain=candidate.brain.map((v,i)=>Math.floor(i/N)===2?0:v)
+    else if(control==='deaf')a.brain=candidate.brain.map((v,i)=>i%N===11?0:v)
+    else if(control!=='silent')throw Error('Unknown control')
   }
   w.history.length=0
   w.log.length=0
