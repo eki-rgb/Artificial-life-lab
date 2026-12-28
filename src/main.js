@@ -10,7 +10,7 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)]
 const text=(s,v)=>{const el=$(s);if(el&&el.textContent!==String(v))el.textContent=v}
 const pad=(n,d=4)=>String(n).padStart(d,'0')
 const sea=$('#sea'),body=document.body,view=new View(sea)
-let world=location.search.includes("classic")?new World():new Evolution(),paused=false,speed=1,last=0,acc=0,nextUpdate=0,seedKind=0,dirty=true
+let world=new URLSearchParams(location.search).has('classic')?new World():new Evolution(),paused=false,speed=1,last=0,acc=0,nextUpdate=0,seedKind=0,dirty=true
 const layers={normal:['layers','标准视图'],trails:['trails','运动轨迹'],energy:['bolt','能量视图']}
 const tools={select:'观察个体',hand:'拖动镜头',seed:'引入生命',feed:'投放养分',clear:'局部冲击'}
 const portraits=[...kinds,null].map((_,k)=>{
@@ -99,9 +99,27 @@ function advance(){
   world.tick();view.record(world)
   if(alive&&!world.agents.length)toast('所有生命已灭绝。可用左侧工具引入新生命。')
 }
+// Run an actual simulation for the opening view. The first intentional input
+// ends the fast-forward at its current tick. Browser speed can only affect pacing.
+let warmUntil=world.open?3200:2400
+function finishWarmup(){
+  if(!warmUntil)return
+  warmUntil=0
+  text('#status','运行中')
+  last=performance.now()
+  refresh()
+}
+for(const event of ['pointerdown','wheel','keydown'])
+  document.addEventListener(event,finishWarmup,{capture:true,once:true,passive:true})
 function frame(now){
   const running=!paused&&!$('dialog').open
-  if(running){
+  if(warmUntil){
+    const until=performance.now()+32
+    do{world.run(Math.min(24,warmUntil-world.t))}
+    while(world.t<warmUntil&&performance.now()<until)
+    if(world.t>=warmUntil)finishWarmup()
+    else nextUpdate=0
+  }else if(running){
     acc+=Math.max(0,Math.min(200,now-last))*HZ*speed/1000
     while(acc>=1){advance();acc--}
   }
@@ -336,6 +354,7 @@ document.addEventListener('keydown',e=>{
   }
 })
 function replace(value,restorePaused=false){
+  finishWarmup()
   world=value
   view.reset()
   $('#inspector').removeAttribute('data-id')
@@ -366,6 +385,6 @@ function introduce(sample){
 setupPanels({current:()=>world,focused:()=>view.focus,replace,slider,quick,refresh,locate,introduce})
 modeControls()
 quick()
-world.run(world.open?3200:2400)
 pause(false)
+text('#status','推演中')
 requestAnimationFrame(now=>{last=now;frame(now)})

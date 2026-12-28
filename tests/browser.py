@@ -96,7 +96,7 @@ def load(tab):
         tab.route(URL,lambda route:route.fulfill(content_type="text/html; charset=utf-8",path="dist/GENESIS.html"))
         tab.route("**/src/*",lambda route:route.abort())
     tab.goto(URL)
-    tab.wait_for_function("Number(document.querySelector('#time').textContent)>2410")
+    tab.wait_for_function("t=>Number(document.querySelector('#time').textContent)>t",arg=2410 if CLASSIC else 3210)
 
 
 with sync_playwright() as p:
