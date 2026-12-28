@@ -1,5 +1,8 @@
 import {compare} from './data.js'
-self.onmessage=({data:{json,key,value,ticks}})=>{
-  const result=compare(json,key,value,ticks,progress=>self.postMessage({progress}))
+import {transplant} from './transplant.js'
+
+self.onmessage=({data:{json,key,value,ticks,garden}})=>{
+  const report=progress=>self.postMessage({progress})
+  const result=garden?transplant(garden,report):compare(json,key,value,ticks,report)
   self.postMessage({result})
 }

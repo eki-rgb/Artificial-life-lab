@@ -281,7 +281,8 @@ function showAgent(){
       <div class="profile"><img alt="" src="${portraits[kind]}"><div><h3 style="color:${k.color}">${k.name} #${pad(a.id,3)}</h3>第 ${a.gen} 代 · 家系 #${a.family}</div></div>
       <p>${k.diet}。外圈虚线表示感知距离。</p>
       <div class="pair"><button id="follow" class="secondary"></button><button class="secondary" data-page="family">${icon('dna',17)}追溯家系</button></div>
-      ${world.open?`<button class="secondary network" data-page="brain">${icon('activity',17)}神经响应 · ${a.brain.filter(Boolean).length} 条连接</button>`:''}
+      ${world.open?`<div class="pair"><button class="secondary network" data-page="brain">${icon('activity',17)}神经响应</button>
+        <button class="secondary network" data-page="garden">${icon('flask',17)}移植实验</button></div>`:''}
       <div id="readout"></div>
     </section>
     <section><h2>${icon('dna')}遗传性状</h2>

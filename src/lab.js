@@ -1,3 +1,4 @@
+import {genome,gardenCSV} from './transplant.js'
 import {clusters,resources,traits,colors,appearance,phenotype,tint,inputs,outputs,N,respond,sources} from './evolution.js'
 import {csv,samples} from './data.js'
 import {icon} from './icons.js'
@@ -163,4 +164,63 @@ export function brainLab(a){
     repaint();$('.probe').scrollIntoView({block:'center'})
   }
   repaint()
+}
+
+// Each arm lives alongside its competitor in each of four fresh habitats.
+// A paired replay swaps the 45 starting slots assigned to each genome.
+export function gardenLab(w,id,{timeline,chart,download,runWorker}){
+  const a=w.agents.find(agent=>agent.id===id)
+  if(!a){$('#content').textContent='该个体已死亡';return}
+  const label=tag(tint(a),appearance[phenotype(a)])+' #'+id
+  $('#content').innerHTML=`
+    <h3>A 组　${label} · ${a.brain.filter(Boolean).length} 条连接</h3>
+    <p>把这个个体的遗传信息复制到新水域，与 B 组各 45 个体共同竞争。只带入体征和连接，重置能量、年龄与短期反馈。主世界保持暂停。</p>
+    <form id="gardenSetup">
+      <div class="row">
+        <label>B 组基因<select id="reference">
+          <option value="ancestor">初始祖先</option><option value="silent">同体征，零连接</option>
+        </select></label>
+        <label>首个水域种子<input type="number" id="gardenSeed" min="0" max="4294967294" value="${(10000+w.seed*2)%4294967295}" required></label>
+      </div>
+      <div class="param"><label for="gardenLight">移植地光照<output>80%</output></label>
+        <input type="range" min="0" max="150" value="80" id="gardenLight" style="--pct:53.33%"></div>
+      <p>使用连续两个种子，各运行两次，第二次交换起始位置及其初始条件。关闭变异，其余参数采用共祖之海默认值。实验只统计各组剩余个体，包含后代。</p>
+      <div class="actions"><span>4 次 × 2,000 步</span><button id="plant" class="primary">${icon('play',16)}开始移植</button></div>
+    </form>
+    <div id="results" role="status" hidden></div>`
+  const setup=$('#gardenSetup'),result=$('#results')
+  let redraw
+  setup.onsubmit=e=>{
+    e.preventDefault()
+    const options={source:w.seed,t:w.t,id,candidate:genome(a),control:$('#reference').value,
+      seed:+$('#gardenSeed').value,light:+$('#gardenLight').value}
+    const reference=$('#reference').selectedOptions[0].textContent
+    setup.hidden=true;result.hidden=false
+    result.innerHTML='<h3 id="progress">推演中 · 0%</h3><progress max="100" value="0"></progress>'
+    runWorker({garden:options},()=>{
+      setup.hidden=false
+      result.textContent='无法运行移植实验，请尝试通过本地 HTTP 服务启动。'
+    },runs=>{
+      const mean=key=>runs[0].counts.map((_,i)=>runs.reduce((n,r)=>n+r.counts[i][key],0)/runs.length)
+      const avgA=mean('a'),avgB=mean('b')
+      const diff=avgA.at(-1)-avgB.at(-1)
+      result.innerHTML=`<h3>四次平均存活数 · 光照 ${options.light}%</h3>
+        ${chart}
+        <table id="endpoints"><thead><tr><th>水域种子</th><th>起点</th><th>A 组</th><th>B 组</th><th>A − B</th></tr></thead>
+        <tbody>${runs.map(({seed,swap,counts})=>{
+          const {a,b}=counts.at(-1)
+          return `<tr><td>${seed}</td><td>${swap?'交换':'原始'}</td><td>${a}</td><td>${b}</td><td>${a>b?'+':''}${a-b}</td></tr>`
+        }).join('')}</tbody></table>
+        <p>第 2,000 步，A 组与 B 组的平均人数差为 ${signed(diff)}。交换起点可检查初始位置的影响。这里只测试了两个水域，优势可能随环境或对手变化。</p>
+        <div class="actions"><button id="gardencsv" class="secondary">${icon('save',16)}导出 CSV</button><button class="primary" id="again">再次移植</button></div>`
+      redraw=()=>timeline(runs[0].counts.map(r=>r.t),[
+        {name:'A · #'+id,color:'#59efc1',values:avgA},
+        {name:'B · '+reference,color:'#bd98ff',values:avgB}
+      ])
+      redraw()
+      $('#again').onclick=()=>{redraw=null;result.hidden=true;setup.hidden=false}
+      $('#gardencsv').onclick=()=>download(gardenCSV(options,runs),'text/csv','genesis-transplant-'+w.seed+'-'+w.t+'-'+id+'.csv')
+    })
+  }
+  return ()=>redraw?.()
 }

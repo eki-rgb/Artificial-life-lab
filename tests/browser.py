@@ -142,6 +142,21 @@ with sync_playwright() as p:
         page.click('[data-probe="11"]')
         assert page.input_value("#cue")=="11"
         close()
+        open_page("garden")
+        page.select_option("#reference","silent")
+        page.fill("#gardenSeed","123")
+        page.click("#plant")
+        page.wait_for_selector("#gardencsv",timeout=45000)
+        assert page.locator("#endpoints tbody tr").count()==4
+        garden=download("#gardencsv").splitlines()
+        assert len(garden)==165
+        assert garden[1].split(",")[4:]==["silent","123","0","0","45","45"]
+        assert garden[-1].split(",")[5:8]==["124","1","2000"]
+        shot("garden")
+        page.click("#again")
+        page.click("#plant")
+        close()
+        print("PASS transplant, matched slots, CSV and worker cancellation")
         page.click("#return")
         page.click("#fit")
         page.click("#layers")
@@ -277,6 +292,8 @@ with sync_playwright() as p:
     click_cell()
     if not CLASSIC:
         open_page("brain")
+        close()
+        open_page("garden")
         close()
     page.click("#follow")
     expect(page.locator("aside")).to_be_hidden()

@@ -1,5 +1,5 @@
 import {OPEN,createWorld,phenotype,appearance,tint,colors,sources,resources,traits} from './evolution.js'
-import {evolutionAnalysis,groupMap,brainLab} from './lab.js'
+import {evolutionAnalysis,groupMap,brainLab,gardenLab} from './lab.js'
 import {settings,defaults,presets,kinds,genes,stats} from './world.js'
 import {snapshot,restore,samples,csv} from './data.js'
 import {icon} from './icons.js'
@@ -8,7 +8,7 @@ import {plot} from './chart.js'
 const dialog=document.querySelector('dialog')
 const $=s=>dialog.querySelector(s)
 const titles={
-  map:['dna','分化图谱'],brain:['activity','神经响应实验'],
+  garden:['flask','移植实验'],map:['dna','分化图谱'],brain:['activity','神经响应实验'],
   family:['dna','追溯家系'],help:['help','操作指南'],archive:['archive','世界存档'],new:['plus','新建世界'],
   reset:['reset','重置世界'],params:['sliders','环境参数'],analysis:['chart','演化分析'],
   log:['log','事件日志'],compare:['flask','对照实验']
@@ -203,6 +203,7 @@ function guide(w){
     ${w.open?`<h3>从共同祖先开始</h3>
     <p>90 个初始副本有相同的投入份额，神经连接全部为零。初始差异来自位置、朝向、能量和年龄。子代可重新分配采光、绿粒、碎屑与接触投入，也能改变控制器权重。</p>
     <p>形状和颜色展示最高投入项，不会指定食性。点击「分化图谱」改变基因距离阈值，点击个体后打开「神经响应」试算。图中的基因簇不能当作物种。</p>
+    <p>点击「移植实验」可把个体基因移到两个新水域，与祖先或同体征零连接副本同场竞争。每个水域再交换起点，比较四次终点人数。</p>
     <h3>信号与接触</h3>
     <p>控制器读取局部感知和上一步输出。相遇时负流向可以抽取，正流向可以外送。「信号与交换」视图中，红线表示抽取，黄线表示外送，青色和紫色扩散环分别表示正负信号。不能仅凭转移或信号判定合作或智能。</p>
     <p>可以通过「新建世界」切换到四个经典预设。</p>`:`
@@ -231,6 +232,27 @@ function family(w,id){
 }
 
 let worker=null
+function runWorker(payload,failed,complete){
+  try{worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'})}
+  catch{failed();return}
+  const active=worker
+  active.onerror=()=>{
+    if(active!==worker)return
+    active.terminate();worker=null
+    failed()
+  }
+  active.onmessage=({data})=>{
+    if(active!==worker)return
+    if(!data.result){
+      $('#progress').textContent='推演中 · '+data.progress+'%'
+      $('progress').value=data.progress
+      return
+    }
+    active.terminate();worker=null
+    complete(data.result)
+  }
+  active.postMessage(payload)
+}
 function experiment(w,slider){
   const config=w.rules??settings,info=w.open?openDefs:defs
   const start=stats(w)
@@ -261,22 +283,12 @@ function experiment(w,slider){
     $('#setup').hidden=true;result.hidden=false
     result.innerHTML='<h3 id="progress">推演中 · 0%</h3><progress max="100" value="0"></progress>'
     const failed=()=>{
-      worker?.terminate();worker=null
       result.textContent='当前环境无法运行实验线程，请通过本地 HTTP 服务器启动。'
       $('#setup').hidden=false
     }
-    try{worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'})}
-    catch{failed();return}
-    worker.onerror=failed
-    worker.onmessage=({data})=>{
-      if(!data.result){
-        $('#progress').textContent='推演中 · '+data.progress+'%'
-        $('progress').value=data.progress
-        return
-      }
-      worker.terminate();worker=null
-      const [a,b]=data.result.map(arm=>arm.rows)
-      const diets=data.result.map(arm=>arm.intake)
+    runWorker({json:snapshot(w),key,value,ticks},failed,arms=>{
+      const [a,b]=arms.map(arm=>arm.rows)
+      const diets=arms.map(arm=>arm.intake)
       const income=(d,i)=>d.steps?((i===3?d.gain.reduce((a,b)=>a+b,0):d.gain[i])*100/d.steps).toFixed(2):'—'
       const series=[a,b].map((rows,i)=>({name:(i?'B 组 '+value:'A 组 '+w.p[key])+'%',color:i?'#bd98ff':'#59efc1',values:rows.map(s=>s.n)}))
       const metrics=w.open?[
@@ -327,8 +339,7 @@ function experiment(w,slider){
           lines.push(...csv(rows).split('\n').slice(1).map(l=>[group,p,l].join(',')))
         download(lines.join('\n'),'text/csv',fileName(w)+'-'+key+'.csv')
       }
-    }
-    worker.postMessage({json:snapshot(w),key,value,ticks})
+    })
   }
   return ()=>redraw?.()
 }
@@ -344,6 +355,7 @@ export function setupPanels({current,focused,replace,slider,quick,refresh,locate
     if(!dialog.open)dialog.showModal()
     if(page==='help')guide(w)
     if(page==='map')redraw=groupMap(w,locate)
+    if(page==='garden')redraw=gardenLab(w,focused(),{timeline,chart,download,runWorker})
     if(page==='brain')brainLab(w.agents.find(a=>a.id===focused()))
     if(page==='family')family(w,focused())
     if(page==='reset'||page==='new')start(w,replace,page==='reset')
