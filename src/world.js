@@ -20,15 +20,16 @@ export const presets=[
   {name:'原初之海',config:{},desc:'充足的光照和均衡的养分'},
   {name:'暮光深渊',config:{light:18,supply:90},desc:'弱光下的碎屑与捕食竞争'},
   {name:'丰饶浅滩',config:{light:125,supply:112,mutation:20},desc:'高供给、高变异的浅水区'},
-  {name:'静默水域',config:{supply:36,attack:0},desc:'移除捕食压力，限制养分'}
+  {name:'静默水域',config:{supply:36,attack:0},desc:'移除捕食压力，限制养分'},
+  {name:'共祖之海',config:{mutation:22,memory:100,signal:100},desc:'从相同基因起步，自行演化资源利用与感知行为'}
 ]
 export const clamp=(x,min=0,max=1)=>Math.min(max,Math.max(min,x))
 export const wrap=(x,w)=>((x%w)+w)%w
 export const delta=(x,w)=>x>w/2?x-w:x< -w/2?x+w:x
 const TAU=Math.PI*2
 const GRID=160,NX=W/GRID,NY=H/GRID
-const bin=o=>Math.floor(o.y/GRID)*NX+Math.floor(o.x/GRID)
-const near=Array.from({length:NX*NY},(_,i)=>{
+export const bin=o=>Math.floor(o.y/GRID)*NX+Math.floor(o.x/GRID)
+export const near=Array.from({length:NX*NY},(_,i)=>{
   const cells=[]
   for(let y=-1;y<=1;y++) for(let x=-1;x<=1;x++)
     cells.push(wrap(Math.floor(i/NX)+y,NY)*NX+wrap(i%NX+x,NX))
@@ -39,12 +40,13 @@ function index(items){
   for(const item of items) buckets[bin(item)].push(item)
   return buckets
 }
-export const radius=a=>kinds[a.k].radius*(.68+a.g.shell*.62)*(.76+.24*Math.min(1,a.age/350))
+export const radius=a=>(a.brain?17:kinds[a.k].radius)*(.68+a.g.shell*.62)*(.76+.24*Math.min(1,a.age/350))
 export const reach=a=>50+100*a.g.sense
-export const velocity=a=>kinds[a.k].speed*(.6+.94*a.g.speed)*(1.12-.24*a.g.shell)
+export const velocity=a=>(a.brain?1.12:kinds[a.k].speed)*(.6+.94*a.g.speed)*(1.12-.24*a.g.shell)
 export const vitality=a=>.04+.033*a.g.speed**2+.023*a.g.sense**2+.026*a.g.shell**2
 export const actions=['漫游','采光','觅食','躲避','追猎','互助','进食','分裂']
 export function stats(w){
+  if(w.open)return w.measure()
   const counts=[0,0,0,0],families=new Set()
   let energy=0,gen=0
   const means={speed:0,sense:0,shell:0,aid:0}
@@ -101,8 +103,9 @@ export class World{
     if(this.history.length>1200) this.history.shift()
   }
   set(key,value){
-    const spec=settings[key]
-    if(!Object.hasOwn(settings,key)||!Number.isFinite(value))return
+    const rules=this.rules??settings
+    const spec=rules[key]
+    if(!Object.hasOwn(rules,key)||!Number.isFinite(value))return
     value=clamp(Math.round(value),spec.min??0,spec.max)
     if(this.p[key]!==value){
       this.note('edit',spec.name+' '+this.p[key]+'% → '+value+'%')
@@ -180,7 +183,7 @@ export class World{
     if(tool==='seed'){
       const a=this.add(k,x,y)
       if(!a)return false
-      this.note('edit','引入 '+kinds[k].name+' #'+a.id+at)
+      this.note('edit','引入 '+(this.open?'祖先副本':kinds[k].name)+' #'+a.id+at)
     }else if(tool==='feed'){
       const n=this.food.length
       for(let i=0;i<32;i++){
@@ -312,7 +315,7 @@ export class World{
       const a=this.agents[i]
       if(a.age>=a.life||a.e<=0){
         this.totals.deaths++
-        died|=1<<a.k
+        died|=this.open?1:1<<a.k
         if(a.e>0){
           this.flow.loss+=a.e*.55
           this.mote(2,a.x,a.y,a.e*.45,false)
@@ -325,7 +328,9 @@ export class World{
     }
     if(died){
       this.agents=this.agents.filter(a=>a.e>0)
-      for(let k=0;k<4;k++)if((died & (1<<k))&&!this.agents.some(a=>a.k===k))
+      if(this.open){
+        if(!this.agents.length)this.note('death','全部个体灭绝')
+      }else for(let k=0;k<4;k++)if((died & (1<<k))&&!this.agents.some(a=>a.k===k))
         this.note('death',kinds[k].name+' 在当前世界灭绝')
     }
     if(this.t%SAMPLE===0)this.sample()

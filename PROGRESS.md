@@ -15,3 +15,7 @@
 - 开发版和单文件 HTTP 版均在 Chromium 中完成 16 种视口回归，以及计时、跟随、家系、编辑、日志、JSON、CSV、配对实验与触控模拟。见 tests/browser.py 和 docs/overview.jpg。未测试物理手机、其他浏览器及 file 协议。
 - 根目录运行 `npm start`，入口为 http://127.0.0.1:5173/ 。`npm run build` 生成 dist/GENESIS.html。所有运行时输入均在仓库内。没有外部部署。
 - 建议接续任务为 PLAN.md 第 6 阶段。应先复跑测试和实验簿中的基线，再改变规则。若有意改变规则，保留现有 CSV 并为新版本另建实验记录。
+
+## 共同祖先迭代
+
+开始前已复核 d426ee1 的 12 项 Node 测试与三条 20000 步轨迹。baseline.csv 逐字节一致。
