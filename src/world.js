@@ -205,7 +205,7 @@ export class World{
     a.e+=gain
     this.flow.loss+=e-gain
   }
-  behave(a,animals,resources){
+  behave(a,animals,resources,onBite){
     a.age++
     if(a.cool)a.cool--
     if(a.bite)a.bite--
@@ -260,7 +260,10 @@ export class World{
         const energy=Math.min(target.e,30*this.p.attack/100*(1-.54*target.g.shell))
         target.e-=energy
         target.hurt=30
+        const before=a.e
         this.take(a,energy,.74)
+        // Optional read-only measurement. Values include conversion loss and energy cap.
+        onBite?.(target.k,energy,a.e-before)
         this.totals.bites++
         a.bite=105
       }else{
@@ -286,7 +289,7 @@ export class World{
     a.e-=cost
     this.flow.loss+=cost
   }
-  tick(){
+  tick(onBite){
     this.t++
     const rain=this.p.supply/65
     for(const [k,rate] of [[1,.88],[2,.32]]){
@@ -296,7 +299,7 @@ export class World{
     const n=this.agents.length,start=Math.floor(this.random()*n)
     for(let i=0;i<n;i++){
       const a=this.agents[(start+i)%n]
-      if(a.e>0)this.behave(a,animals,resources)
+      if(a.e>0)this.behave(a,animals,resources,onBite)
     }
     this.food=this.food.filter(f=>{
       if(f.e<=0)return false

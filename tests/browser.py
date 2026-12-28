@@ -175,6 +175,10 @@ with sync_playwright() as p:
     page.click("#run")
     page.wait_for_selector("#paircsv",timeout=30000)
     shot("compare")
+    page.click("#diet summary")
+    diet = download("#dietcsv").splitlines()
+    assert len(diet)==3 and int(diet[1].split(",")[4])>0
+    assert page.locator("#diet tbody tr").count()==5
     rows = download("#paircsv").splitlines()
     assert len(rows)==123
     assert rows[1].split(",")[2:]==rows[62].split(",")[2:]

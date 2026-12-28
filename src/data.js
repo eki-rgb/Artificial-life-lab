@@ -49,16 +49,30 @@ export function csv(rows){
   return [header,...rows.map(s=>[s.t,s.n,...s.counts,s.food,s.energy,s.gen,s.families,s.entropy,
     s.births,s.deaths,s.bites,s.gifts,s.mutations,s.means.speed,s.means.sense,s.means.shell,s.means.aid].join(','))].join('\n')
 }
+// Counts are per living hunter at the start of each step, even during cooldown.
+export function measureIntake(){
+  const totals={steps:0,bites:[0,0,0],gain:[0,0,0]}
+  const onBite=(k,removed,gain)=>{
+    totals.bites[k]++
+    totals.gain[k]+=gain
+  }
+  function advance(w){
+    for(const a of w.agents)if(a.k===3)totals.steps++
+    w.tick(onBite)
+  }
+  return {totals,advance}
+}
+
 export function compare(json,key,value,ticks,progress=()=>{}){
   return [false,true].map(changed=>{
     const sim=restore(json)
     if(changed)sim.set(key,value)
-    const rows=[stats(sim)]
+    const rows=[stats(sim)], intake=measureIntake()
     for(let i=1;i<=ticks;i++){
-      sim.tick()
+      intake.advance(sim)
       if(i%20===0||i===ticks)rows.push(stats(sim))
       if(i%100===0)progress(Math.round(50*(Number(changed)+i/ticks)))
     }
-    return rows
+    return {rows,intake:intake.totals}
   })
 }

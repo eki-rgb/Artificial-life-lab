@@ -250,7 +250,9 @@ function experiment(w,slider){
         return
       }
       worker.terminate();worker=null
-      const [a,b]=data.result
+      const [a,b]=data.result.map(arm=>arm.rows)
+      const diets=data.result.map(arm=>arm.intake)
+      const income=(d,i)=>d.steps?((i===3?d.gain.reduce((a,b)=>a+b,0):d.gain[i])*100/d.steps).toFixed(2):'—'
       const series=[a,b].map((rows,i)=>({name:(i?'B 组 '+value:'A 组 '+w.p[key])+'%',color:i?'#bd98ff':'#59efc1',values:rows.map(s=>s.n)}))
       const metrics=[['生命总数',s=>s.n],...kinds.map(({name},k)=>[name,s=>s.counts[k]]),
         ['存活家系',s=>s.families],['新增互助',s=>s.gifts-start.gifts],['新增死亡',s=>s.deaths-start.deaths]]
@@ -260,11 +262,24 @@ function experiment(w,slider){
           const x=f(a.at(-1)),y=f(b.at(-1))
           return `<tr><td>${label}</td><td>${x}</td><td>${y}</td><td>${y>x?'+':''}${y-x}</td></tr>`
         }).join('')}</tbody></table>
+        <details id="diet"><summary>捕食收入 · 按猎物查看</summary>
+          <p>按每 100 个捕食者存活步计算实际摄入的能量，扣除转化损失和超出容量的部分。无捕食者时显示横线。</p>
+          <table><thead><tr><th>能量来源</th><th>A 组</th><th>B 组</th></tr></thead>
+          <tbody>${[...kinds.slice(0,3).map(k=>dot(k.name,k.color)),'总收入'].map((name,i)=>
+            `<tr><td>${name}</td><td>${income(diets[0],i)}</td><td>${income(diets[1],i)}</td></tr>`).join('')}
+          <tr><td>捕食者存活步</td><td>${diets[0].steps}</td><td>${diets[1].steps}</td></tr></tbody></table>
+          <div class="actions">${save('dietcsv','导出摄入量')}</div>
+        </details>
         <p>这是一组配对轨迹，随机数的使用顺序会随事件分歧。请用其他种子重复检验。</p>
         <div class="actions">${save('paircsv','导出 CSV')}<button id="again" class="primary">再次实验</button></div>`
       redraw=()=>timeline(a.map(s=>s.t),series)
       redraw()
       $('#again').onclick=()=>{redraw=null;result.hidden=true;$('#setup').hidden=false}
+      $('#dietcsv').onclick=()=>{
+        const lines=['arm,'+key+',start,end,hunter_steps,bites_green,bites_blue,bites_violet,gain_green,gain_blue,gain_violet']
+        diets.forEach((d,i)=>lines.push([i?'B':'A',i?value:w.p[key],w.t,w.t+ticks,d.steps,...d.bites,...d.gain].join(',')))
+        download(lines.join('\n'),'text/csv',fileName(w)+'-'+key+'-diet.csv')
+      }
       $('#paircsv').onclick=()=>{
         const lines=['arm,'+key+','+csv(a).split('\n')[0]]
         for(const [group,p,rows] of [['A',w.p[key],a],['B',value,b]])

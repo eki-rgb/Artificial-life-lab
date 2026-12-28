@@ -130,7 +130,9 @@ test('reject corrupt data, foreign format and invalid ranges',()=>{
 test('paired worlds share baseline, leave source intact and export endpoint once',()=>{
   const w=new World(12).run(63)
   const json=snapshot(w)
-  const [a,b]=compare(json,'light',0,500)
+  const [{rows:a,intake},{rows:b}]=compare(json,'light',0,500)
+  assert.equal(intake.bites.reduce((v,b)=>v+b,0),a.at(-1).bites-a[0].bites)
+  assert.ok(intake.steps>0 && intake.gain.some(n=>n>0))
   assert.deepEqual(a[0],b[0])
   assert.deepEqual(a.at(-1),stats(restore(json).run(500)))
   assert.notEqual(a.at(-1).counts[0],b.at(-1).counts[0])
@@ -139,7 +141,7 @@ test('paired worlds share baseline, leave source intact and export endpoint once
   assert.equal(json,snapshot(w))
   const [same,other]=compare(json,'supply',w.p.supply,125)
   assert.deepEqual(same,other)
-  assert.equal(same.at(-1).t,w.t+125)
+  assert.equal(same.rows.at(-1).t,w.t+125)
 })
 
 test('lineage identifies ancestors after death',()=>{
@@ -156,4 +158,18 @@ test('lineage identifies ancestors after death',()=>{
   const rows=copy.lineage(child)
   assert.deepEqual(rows.map(r=>r.id),[child.id,mid.id,root.id])
   assert.deepEqual(rows[2].g,root.g)
+})
+
+test('measuring prey intake leaves complete trajectory state unchanged',()=>{
+  const w=new World(35)
+  let count=0
+  const collect=(k,taken,gain)=>{
+    assert.ok(k>=0&&k<3)
+    assert.ok(gain>=0&&gain<=taken*.74+1e-10)
+    count++
+  }
+  for(let t=0;t<400;t++)w.tick(collect)
+  assert.ok(count>0)
+  assert.equal(count,w.totals.bites)
+  assert.deepEqual(w,new World(35).run(400))
 })
